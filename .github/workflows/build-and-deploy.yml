@@ -43,6 +43,19 @@ jobs:
         restore-keys: |
           product-json-v1-${{ runner.os }}-${{ github.run_id }}-
 
+    - name: Verify deployment credentials
+      env:
+        GH_TOKEN: ${{ secrets.PERSONAL_TOKEN }}
+      run: |
+        if [ -z "$GH_TOKEN" ] || ! gh api user >/dev/null 2>&1; then
+          echo "::error::PERSONAL_TOKEN is missing or invalid; replace it with a valid token."
+          exit 1
+        fi
+        if [ "$(gh api repos/polpriser/polpriser.github.io --jq '.permissions.push' 2>/dev/null)" != "true" ]; then
+          echo "::error::PERSONAL_TOKEN must have write access to polpriser/polpriser.github.io."
+          exit 1
+        fi
+
     # Step 5: Run your commands sequentially
     - name: Run get-products-json-files
       timeout-minutes: 300

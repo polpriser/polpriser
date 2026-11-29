@@ -18,6 +18,15 @@ dotnet test tests/Polpriser.Tests.csproj
 The application and tests target `net10.0`. Release output is written to
 `bin/Release/net10.0/`; GitHub Actions uses the .NET 10 SDK as well.
 
+## Deployment credentials
+
+The Build and Deploy workflow publishes to `polpriser/polpriser.github.io`.
+Its `PERSONAL_TOKEN` Actions secret must be a valid personal access token with
+write access to that repository (for a fine-grained token, grant repository
+contents read and write). Replace the secret if the token expires or is revoked.
+The workflow checks authentication and repository access before downloading
+products; branch protection or other repository policies can still prevent a push.
+
 ## Download diagnostics
 
 Run the downloader with detailed diagnostics:
