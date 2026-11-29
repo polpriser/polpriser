@@ -1,34 +1,30 @@
 name: Build and Deploy
 
 on:
-  schedule:
-    - cron: '05 20 1 * *'  # Runs at 20:05 UTC on the 1st day of every month
-  workflow_dispatch:    
+  workflow_call:
 
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 360
+    permissions:
+      contents: read
 
     steps:
-    # Step 1: Checkout the code
     - name: Checkout code
       uses: actions/checkout@v4
+      with:
+        repository: polpriser/polpriser
+        ref: main
 
-    # Step 2: Setup .NET
     - name: Setup .NET
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: '10.0.x'
 
-    - name: Print current directory before restoring dependencies
-      run: pwd
-
-    # Step 3: Restore .NET dependencies
     - name: Restore dependencies
       run: dotnet restore polpriser.csproj
 
-    # Step 4: Build the application
     - name: Build the application
       run: dotnet build --configuration Release
 
@@ -43,20 +39,6 @@ jobs:
         restore-keys: |
           product-json-v1-${{ runner.os }}-${{ github.run_id }}-
 
-    - name: Verify deployment credentials
-      env:
-        GH_TOKEN: ${{ secrets.PERSONAL_TOKEN }}
-      run: |
-        if [ -z "$GH_TOKEN" ] || ! gh api user >/dev/null 2>&1; then
-          echo "::error::PERSONAL_TOKEN is missing or invalid; replace it with a valid token."
-          exit 1
-        fi
-        if [ "$(gh api repos/polpriser/polpriser.github.io --jq '.permissions.push' 2>/dev/null)" != "true" ]; then
-          echo "::error::PERSONAL_TOKEN must have write access to polpriser/polpriser.github.io."
-          exit 1
-        fi
-
-    # Step 5: Run your commands sequentially
     - name: Run get-products-json-files
       timeout-minutes: 300
       run: |
@@ -85,19 +67,31 @@ jobs:
         set -e
         bin/Release/net10.0/polpriser create-version-file
 
-    # Step 6: Prepare files for deployment
     - name: Prepare files for deployment
       run: |
         mkdir -p publish
         cp vino.db publish/vino13.db
         cp vino.txt publish/vino13.txt
 
-    # Step 7: Deploy to GitHub Pages
-    - name: Deploy
-      uses: peaceiris/actions-gh-pages@v4
+    - name: Upload Pages artifact
+      uses: actions/upload-pages-artifact@v4
       with:
-        personal_token: ${{ secrets.PERSONAL_TOKEN }}
-        external_repository: polpriser/polpriser.github.io  # The GitHub Pages repository    
-        publish_branch: main  # Push to the main branch of polpriser.github.io
-        publish_dir: publish
-        
+        path: publish
+
+  deploy:
+    needs: build-and-deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

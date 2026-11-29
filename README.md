@@ -18,14 +18,40 @@ dotnet test tests/Polpriser.Tests.csproj
 The application and tests target `net10.0`. Release output is written to
 `bin/Release/net10.0/`; GitHub Actions uses the .NET 10 SDK as well.
 
-## Deployment credentials
+## GitHub Pages deployment
 
-The Build and Deploy workflow publishes to `polpriser/polpriser.github.io`.
-Its `PERSONAL_TOKEN` Actions secret must be a valid personal access token with
-write access to that repository (for a fine-grained token, grant repository
-contents read and write). Replace the secret if the token expires or is revoked.
-The workflow checks authentication and repository access before downloading
-products; branch protection or other repository policies can still prevent a push.
+The reusable Build and Deploy workflow builds this repository and deploys its
+`vino13.db` and `vino13.txt` files to the Pages site of the calling repository.
+To run it without a personal access token, add this workflow to
+`polpriser/polpriser.github.io` as `.github/workflows/build-and-deploy.yml`:
+
+```yaml
+name: Build and Deploy
+
+on:
+  schedule:
+    - cron: '05 20 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-deploy:
+    uses: polpriser/polpriser/.github/workflows/build-and-deploy.yml@main
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+```
+
+In `polpriser.github.io`, enable GitHub Actions and set **Settings → Pages →
+Build and deployment → Source** to **GitHub Actions**. The source repository
+must be publicly readable for its code to be checked out without a token.
+The schedule and manual trigger belong in the Pages repository; this source
+workflow only runs when called by it.
 
 ## Download diagnostics
 
